@@ -407,3 +407,4 @@ def build_cutoff_targets(user_status, cutoff, horizon_days=10):
     result.insert(1, "cutoff", cutoff)
 
     return result
+
