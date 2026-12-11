@@ -1,12 +1,12 @@
 {
     "hist": {
-        "learning_rate": 0.1976870713224039,
-        "max_iter": 990,
-        "max_leaf_nodes": 348,
-        "max_depth": 4,
-        "min_samples_leaf": 148,
-        "l2_regularization": 0.565897951711252,
-        "max_bins": 58
+        "learning_rate": 0.2172829084377186,
+        "max_iter": 1565,
+        "max_leaf_nodes": 468,
+        "max_depth": 5,
+        "min_samples_leaf": 164,
+        "l2_regularization": 37.29521143414595,
+        "max_bins": 43
     },
     "logreg": {
         "C": 1121.3279460788337,
