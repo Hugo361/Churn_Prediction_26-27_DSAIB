@@ -4,7 +4,6 @@ import numpy as np
 
 from pathlib import Path
 
-from src.features import build_user_features, WINDOW_DAYS
 from src.model import train_models, predict_ensemble
 from src.prediction import predict
 
@@ -15,49 +14,49 @@ ROOT_DIR = Path(__file__).resolve().parent
 
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 RAW_DIR = ROOT_DIR / "data" / "raw"
+SRC_DIR = ROOT_DIR / "src"
 
-# Fixed prediction threshold
 THRESHOLD = 0.5
 
 
-# 2. Load historical training data and best parameters
+# 2. Load historical training data
 
 training_dataset = pd.read_parquet(
     PROCESSED_DIR / "historical_user_cutoffs.parquet"
 )
 
-with open(ROOT_DIR / "src" / "best_params.json", "r") as f:
+X_train = training_dataset.drop(
+    columns=["userId", "cutoff", "churn_10d"]
+)
+
+y_train = training_dataset["churn_10d"]
+
+
+# 3. Load best hyperparameters
+
+with open(SRC_DIR / "best_params.json", "r") as f:
     best_params = json.load(f)
 
 best_params_lreg = best_params["logreg"]
 best_params_hist = best_params["hist"]
 
 
-# 3. Select the 53 features used during training
-
-excluded_features = [
-    "days_since_first_event",
-    "spanUseDay"
-]
+# 4. Select model features
 
 feature_cols = [
-    col for col in training_dataset
-    .drop(columns=["userId", "cutoff", "churn_10d"])
-    .select_dtypes(include=np.number)
-    .columns
-    if col not in excluded_features
+    col for col in X_train.select_dtypes(include=np.number).columns
+    if col not in ["days_since_first_event", "spanUseDay"]
 ]
 
-assert len(feature_cols) == 53
-
-
-# 4. Train the ensemble on all historical data
-
-X_train = training_dataset[feature_cols].replace(
-    [np.inf, -np.inf], np.nan
+assert len(feature_cols) == 53, (
+    f"Expected 53 features, got {len(feature_cols)}"
 )
 
-y_train = training_dataset["churn_10d"].astype(int)
+X_train = X_train.reindex(columns=feature_cols)
+X_train = X_train.replace([np.inf, -np.inf], np.nan)
+
+
+# 5. Train models
 
 lr_model, hist_model = train_models(
     X_train,
@@ -67,161 +66,145 @@ lr_model, hist_model = train_models(
 )
 
 
-# 6. Run the pipeline
+# 6. Interactive menu
 
 if __name__ == "__main__":
 
-    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-
     while True:
 
-        print("\n========== CHURN PREDICTION ==========")
-        print("1. Predict from events.csv")
-        print("2. Test on a sample of the training dataset")
+        print("\nCHURN PREDICTION")
+        print("1. Predict churn for new users")
+        print("2. Test predictions on historical data")
 
         choice = input("\nChoose an option (1 or 2): ").strip()
 
-        # OPTION 1: Prediction from raw events
+        # Check menu choice
+        if choice not in ["1", "2"]:
+            print("\nInvalid choice. Please enter 1 or 2.")
+            continue
 
+        # Option 1: Prediction on new users
         if choice == "1":
 
             events_path = RAW_DIR / "events.csv"
 
-            # Check that the file exists
-            if not events_path.is_file():
-                print("\nERROR: events.csv does not exist.")
-                print("Please add the raw events dataset to data/raw/")
+            if not events_path.exists():
+                print(f"\nFile not found: {events_path}")
                 continue
 
-            # Load the CSV and handle an empty file
             try:
                 events = pd.read_csv(events_path)
 
             except pd.errors.EmptyDataError:
-                print("\nERROR: events.csv is empty.")
-                print("Please provide the raw events dataset.")
+                print("\nThe events dataset is empty.")
                 continue
 
-            # Check that the CSV contains data rows
             if events.empty:
-                print("\nERROR: events.csv contains no data rows.")
-                print("Please provide the raw events dataset.")
+                print("\nThe events dataset is empty.")
                 continue
 
-            print("\nEvents dataset loaded successfully.")
-            print("Shape:", events.shape)
-            print(events.head())
-
-            # Manual input: cutoff date
+            # Select cutoff
             cutoff = input(
-                "\nEnter cutoff date [2018-11-20]: "
-            ).strip() or "2018-11-20"
+                "\nEnter cutoff date (default: 2018-11-20): "
+            ).strip()
 
-            # Manual input: user IDs
-            user_ids_input = input(
+            if cutoff == "":
+                cutoff = "2018-11-20"
+
+            # Select users (optional)
+            user_input = input(
                 "Enter user IDs separated by commas "
                 "(leave empty for all users): "
             ).strip()
 
             user_ids = None
 
-            if user_ids_input:
+            if user_input:
                 user_ids = [
-                    x.strip() for x in user_ids_input.split(",")
+                    uid.strip() for uid in user_input.split(",")
                 ]
 
                 if pd.api.types.is_numeric_dtype(events["userId"]):
-                    user_ids = pd.to_numeric(
-                        pd.Series(user_ids)
-                    ).tolist()
+                    user_ids = pd.to_numeric(user_ids).tolist()
 
             # Generate predictions
             predictions = predict(
-                events,
+                events=events,
+                feature_cols=feature_cols,
+                lr_model=lr_model,
+                hist_model=hist_model,
+                threshold=THRESHOLD,
                 user_ids=user_ids,
                 cutoff=cutoff
             )
 
-            print("\nPrediction threshold:", THRESHOLD)
-            print("\nSample predictions:")
-            print(predictions.head())
+            print("\nPredictions:")
+            print(predictions)
 
             print(
                 "\nPredicted churn rate:",
-                predictions["prediction"].mean()
+                f"{predictions['prediction'].mean():.2%}"
             )
 
             # Save predictions
-            predictions.to_csv(
-                PROCESSED_DIR / "predictions.csv",
-                index=False
-            )
+            output_path = PROCESSED_DIR / "predictions.csv"
 
-            print("\nPredictions saved to data/processed/predictions.csv")
+            predictions.to_csv(output_path, index=False)
 
-            break
+            print(f"\nPredictions saved to: {output_path}")
 
-        # OPTION 2: Test on a sample of training data
-
+        # Option 2: Test on historical data
         elif choice == "2":
 
-            # Keep asking until a valid sample size is entered
+            # Ask for test sample size
             while True:
 
-                n_input = input(
-                    "\nNumber of rows to sample: "
-                ).strip()
-
                 try:
-                    n = int(n_input) if n_input else 5
+                    test_size = int(
+                        input("\nEnter the number of observations to test: ")
+                    )
 
-                    if n <= 0:
-                        print("ERROR: Enter a positive integer.")
-                        continue
+                    if 1 <= test_size <= len(training_dataset):
+                        break
 
-                    break
+                    print(
+                        f"Please enter a number between 1 "
+                        f"and {len(training_dataset)}."
+                    )
 
                 except ValueError:
-                    print("ERROR: Please enter a valid integer.")
+                    print("Invalid input. Please enter an integer.")
 
+            # Select sample
             sample = training_dataset.sample(
-                n=min(n, len(training_dataset)),
+                n=test_size,
                 random_state=42
             )
 
-            X_sample = sample[feature_cols].replace(
-                [np.inf, -np.inf], np.nan
-            )
+            X_sample = sample.reindex(columns=feature_cols)
+            X_sample = X_sample.replace([np.inf, -np.inf], np.nan)
 
-            # Ensemble probabilities
+            y_sample = sample["churn_10d"]
+
+            # Generate predictions
             probabilities = predict_ensemble(
                 X_sample,
                 lr_model,
                 hist_model
             )
 
-            # Binary predictions with threshold = 0.5
-            predictions = (
-                probabilities >= THRESHOLD
-            ).astype(int)
+            predictions = (probabilities >= THRESHOLD).astype(int)
 
-            sample_predictions = pd.DataFrame({
+            results = pd.DataFrame({
                 "userId": sample["userId"].values,
-                "cutoff": sample["cutoff"].values,
-                "actual_churn": sample["churn_10d"].values,
+                "actual_churn": y_sample.values,
                 "churn_probability": probabilities,
                 "prediction": predictions
             })
 
-            print("\nPrediction threshold:", THRESHOLD)
             print("\nSample predictions:")
-            print(sample_predictions)
+            print(results)
 
-            print("\nTest completed")
+        break
 
-            break
-
-        # INVALID MENU CHOICE
-
-        else:
-            print("\nERROR: Invalid choice. Please enter 1 or 2.")
+        print("Invalid option.")

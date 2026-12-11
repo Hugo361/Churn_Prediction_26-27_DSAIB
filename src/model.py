@@ -1,35 +1,18 @@
 
-import numpy as np
-
 from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import HistGradientBoostingClassifier
-
 from skrub import TableVectorizer
-
-# Importing models best parameters
-
-import json
-from pathlib import Path
-
-SRC_DIR = Path(__file__).resolve().parent
-
-with open(SRC_DIR / "best_params.json", "r") as f:
-    best_params = json.load(f)
-
-best_params_hist = best_params["hist"]
-best_params_lreg = best_params["logreg"]
 
 
 def train_models(X_train, y_train, best_params_lreg, best_params_hist):
 
-    # Logistic Regression parameters
+    # Logistic Regression
     lr_params = best_params_lreg.copy()
 
     if "class_weight_option" in lr_params:
-
         option = lr_params.pop("class_weight_option")
 
         if option == "none":
@@ -40,10 +23,7 @@ def train_models(X_train, y_train, best_params_lreg, best_params_hist):
 
         elif option == "custom":
             churn_weight = lr_params.pop("churn_weight")
-            lr_params["class_weight"] = {
-                0: 1.0,
-                1: churn_weight
-            }
+            lr_params["class_weight"] = {0: 1.0, 1: churn_weight}
 
     lr_params.update({
         "solver": "lbfgs",
@@ -52,7 +32,6 @@ def train_models(X_train, y_train, best_params_lreg, best_params_hist):
         "random_state": 42
     })
 
-    # Logistic Regression
     lr_model = make_pipeline(
         SimpleImputer(strategy="median"),
         StandardScaler(),
@@ -81,11 +60,7 @@ def train_models(X_train, y_train, best_params_lreg, best_params_hist):
 
 def predict_ensemble(X, lr_model, hist_model):
 
-    # Individual probabilities
     p_lr = lr_model.predict_proba(X)[:, 1]
     p_hist = hist_model.predict_proba(X)[:, 1]
 
-    # Equal probability weights
-    p_ensemble = 0.5 * p_lr + 0.5 * p_hist
-
-    return p_ensemble
+    return 0.5 * p_lr + 0.5 * p_hist
