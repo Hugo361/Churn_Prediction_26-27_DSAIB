@@ -37,7 +37,8 @@ The notebooks provide further details on local validation, model comparisons, an
 │   └── 05_Model_test_set.ipynb   # Kaggle predictions and submissions
 ├── src/
 │   ├── features.py              # Feature generation
-│   ├── model.py                 # Model training and ensemble predictions
+│   ├── model.py                 # Model pipeline
+│   ├── prediction.py            # Predictions per model
 │   └── best_params.json         # Selected hyperparameters
 ├── data/
 │   ├── raw/                     # Original event logs
