@@ -48,11 +48,10 @@ def build_user_features(events, cutoff, user_ids, window_days=(7, 14)):
 
     features = pd.DataFrame(index=user_index)
 
-    # Keep only events occurring before the cutoff
+    # Keep only past events from the selected users
     past = events.loc[
         events["ts"].lt(t) & events["userId"].isin(user_index),
-        FEATURE_COLUMNS
-    ].copy()
+        FEATURE_COLUMNS].copy()
 
     # 1. User history and inactivity
 
@@ -344,66 +343,5 @@ def build_user_features(events, cutoff, user_ids, window_days=(7, 14)):
 
     result = features.reset_index()
     result.insert(1, "cutoff", str(pd.Timestamp(cutoff).date()))
-
-    return result
-
-
-# Kaggle prediction cutoff
-TEST_CUTOFF = "2018-11-20"
-
-# Last date covered by the observed event history
-OBSERVATION_END = "2018-11-20"
-
-
-def build_user_status(events):
-    """Identify first observation and first cancellation per user."""
-
-    first_seen = events.groupby("userId")["ts"].min()
-
-    cancellations = events.loc[
-        events["page"] == "Cancellation Confirmation"
-    ]
-
-    first_cancellation = (
-        cancellations.groupby("userId")["ts"].min()
-    )
-
-    user_status = pd.DataFrame({
-        "first_seen_ts": first_seen,
-        "first_cancel_ts": first_cancellation
-    })
-
-    return user_status
-
-
-def build_cutoff_targets(user_status, cutoff, horizon_days=10):
-    """Build the churn target for eligible users at one cutoff."""
-
-    t = to_ms(cutoff)
-    horizon_end = t + horizon_days * DAY_MS
-
-    # Ensure the full prediction horizon is observable
-    if horizon_end > to_ms(OBSERVATION_END):
-        raise ValueError(
-            f"Cannot determine the full churn horizon for {cutoff}."
-        )
-
-    # Users already observed and not yet cancelled
-    eligible = user_status.loc[
-        (user_status["first_seen_ts"] < t)
-        & (
-            user_status["first_cancel_ts"].isna()
-            | (user_status["first_cancel_ts"] >= t)
-        )
-    ].copy()
-
-    # Did the user cancel within the next horizon_days?
-    eligible["churn_10d"] = (
-        (eligible["first_cancel_ts"] >= t)
-        & (eligible["first_cancel_ts"] < horizon_end)
-    ).astype(int)
-
-    result = eligible[["churn_10d"]].reset_index()
-    result.insert(1, "cutoff", cutoff)
 
     return result

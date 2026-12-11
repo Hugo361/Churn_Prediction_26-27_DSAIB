@@ -1,0 +1,15 @@
+{
+    "hist": {
+        "learning_rate": 0.1976870713224039,
+        "max_iter": 990,
+        "max_leaf_nodes": 348,
+        "max_depth": 4,
+        "min_samples_leaf": 148,
+        "l2_regularization": 0.565897951711252,
+        "max_bins": 58
+    },
+    "logreg": {
+        "C": 1121.3279460788337,
+        "class_weight": "balanced"
+    }
+}

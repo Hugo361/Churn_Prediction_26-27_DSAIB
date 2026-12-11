@@ -3,6 +3,7 @@ data/*
 
 # Except .gitkeep
 !data/.gitkeep
+!data/events.csv
 
 # Mac
 .DS_Store
