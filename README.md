@@ -21,7 +21,7 @@ The competition metric is **balanced accuracy**, which accounts for the strong c
 |---|---:|---:|
 | Initial Logistic Regression baseline | 25 | 0.61488 |
 | Logistic Regression after feature engineering | 55 | 0.65693 |
-| **Selected LR + HistGradientBoosting ensemble** | **53** | **0.66607** |
+| **Selected LR + HistGradientBoosting ensemble** | **53** | **0.67005** |
 
 The notebooks provide further details on local validation, model comparisons, and hyperparameter tuning.
 
