@@ -73,8 +73,8 @@ if __name__ == "__main__":
     while True:
 
         print("\nCHURN PREDICTION")
-        print("1. Predict churn for new users")
-        print("2. Test predictions on historical data")
+        print("1. Predict churn for new users (from events.csv)")
+        print("2. Test predictions on historical data (from train dataset)")
 
         choice = input("\nChoose an option (1 or 2): ").strip()
 
